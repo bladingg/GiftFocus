@@ -193,13 +193,12 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
 .cnt{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 4px 0;border-top:1px solid rgba(251,240,217,.14)}
 .cnt .l{color:var(--mut);font-size:15px}
 .cnt .l b{font-weight:800;font-size:24px;color:var(--cream);margin-right:6px}
-.cnt button{border:0;background:transparent;color:var(--mut);font-size:13px;text-decoration:underline;padding:2px 0;cursor:pointer;margin-left:8px}
 .berries{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:55%}
 .berries i{width:13px;height:13px;border-radius:50%;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
 .berries i.d{background:radial-gradient(circle at 35% 30%,#ff8196,var(--cran) 60%,#8a1f33);box-shadow:0 0 8px rgba(198,61,85,.55)}
 </style>
 <section class="cnt">
-  <div class="l"><b id="n">0</b>bloques hoy<button id="clr">borrar</button></div>
+  <div class="l"><b id="n">0</b>bloques hoy</div>
   <div class="berries" id="dots"></div>
 </section>
 
@@ -470,7 +469,6 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
   };
   $('tab-work').onclick=function(){setMode('w')};
   $('tab-short').onclick=function(){setMode('s')};
-  $('clr').onclick=function(){hist=load('pomo-hist',hist);delete hist[dayKey(new Date())];save('pomo-hist',hist);draw()};
 
   function syncInputs(){
     $('iw').value=cfg.w;$('is').value=cfg.s;
