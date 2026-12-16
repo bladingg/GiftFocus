@@ -23,13 +23,13 @@
   --disp:"Mountains of Christmas",Georgia,serif;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0}
+html,body{margin:0;overscroll-behavior:none}
 body{
   min-height:100vh;min-height:100dvh;position:relative;
   padding:max(18px,env(safe-area-inset-top)) 18px max(22px,env(safe-area-inset-bottom));
   display:flex;justify-content:center;
   color:var(--cream);font-family:var(--sans);font-size:16px;line-height:1.45;
-  background:radial-gradient(130% 70% at 50% 0%,#245640 0%,#153a2d 42%,#0b2019 100%) fixed;
+  background:radial-gradient(130% 70% at 50% 0%,#245640 0%,#153a2d 42%,#0b2019 100%) fixed #153a2d;
 }
 body.brk{--f1:#e8fff2;--f2:#4fcf98;--accent:var(--mint);--btn:var(--mint);--btntx:#0c2a1c}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
@@ -248,6 +248,7 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
 
 <style>
 /* modo concentración: con el tiempo corriendo solo quedan el regalo, el contador y "pausar" */
+.focus{overflow:hidden;touch-action:none}
 .focus .top,.focus .cnt,.focus .hist,.focus .cfg,.focus #reset,.focus #skip{display:none}
 .focus #app{justify-content:center;padding:34px 0 60px;
   min-height:calc(100dvh - max(18px,env(safe-area-inset-top)) - max(22px,env(safe-area-inset-bottom)))}
