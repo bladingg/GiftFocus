@@ -13,10 +13,9 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="claude:search" content="Temporizador Pomodoro para estudiar con estética lofi navideña: una vela roja que se consume en una ventana nevada con pinos, luces de Navidad, acebo y nieve cayendo sobre un fondo verde pino. Bloques de estudio y pausa (50/10, 25/5, 90/15 o personalizado), contador de bloques y campanitas al terminar. Timer de concentración acogedor de invierno.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:"Mountains of Christmas";font-weight:700;font-display:swap;src:url(fonts/mountains-of-christmas-700.woff2) format("woff2")}
+@font-face{font-family:"Nunito";font-weight:200 1000;font-display:swap;src:url(fonts/nunito.woff2) format("woff2")}
 :root{
   --cream:#fbf0d9;--mut:#a9bfae;--cran:#c63d55;--gold:#f2c46b;--mint:#8fe3b0;
   --f1:#fff1b8;--f2:#f5a031;--accent:var(--gold);--btn:var(--cran);--btntx:#fff6e6;
@@ -236,8 +235,9 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
 <details class="cfg">
   <summary>ajustar tiempos (minutos)</summary>
   <div class="pre">
-    <button data-p="50,10">50 / 10</button>
     <button data-p="25,5">25 / 5</button>
+    <button data-p="50,10">50 / 10</button>
+    <button data-p="60,15">60 / 15</button>
     <button data-p="90,15">90 / 15</button>
   </div>
   <div class="row">
@@ -504,6 +504,11 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
   total=cfg.w*60;left=total;
   restoreRun();
   syncInputs();draw();
+
+  // copia local para usar la app sin internet (ver sw.js)
+  if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  }
 })();
 </script>
 </body>

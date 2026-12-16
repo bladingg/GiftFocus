@@ -6,7 +6,7 @@ Temporizador Pomodoro navideño para estudiar. Mientras corre el tiempo, un rega
 - Bloques de estudio y pausa (50/10, 25/5, 90/15 o tiempos propios).
 - Contador de bloques del día.
 - Campanitas al terminar.
-- Funciona sin internet una vez cargada, salvo las tipografías.
+- Funciona sin internet después de abrirla una vez con conexión.
 
 ## Cómo usarlo en iPhone
 1. Abre la página en Safari.
