@@ -286,9 +286,12 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
     save('pomo-hist',hist);
   }
   function dayOf(d){return hist[dayKey(d)]||{n:0,m:0}}
-  function addBlock(min){
+  function addBlock(min,end){
+    // "pomo-last" evita contar dos veces el mismo bloque si la app está abierta en dos pestañas
+    if(load('pomo-last',0)===end)return;
+    save('pomo-last',end);
     hist=load('pomo-hist',hist);
-    var d=new Date(),h=dayOf(d);
+    var d=new Date(end),h=dayOf(d);
     hist[dayKey(d)]={n:h.n+1,m:h.m+min};
     save('pomo-hist',hist);
   }
@@ -342,23 +345,43 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
     document.title=(running?fmt(s)+' · ':'')+'Pomodoro';
   }
 
-  function setMode(m){stop();mode=m;total=cfg[m]*60;left=total;draw()}
+  // guarda el bloque empezado para retomarlo si la página se cierra o se recarga
+  function saveRun(){
+    save('pomo-run',running?{mode:mode,total:total,endAt:endAt}:(left>0&&left<total?{mode:mode,total:total,left:left}:null));
+  }
+  function restoreRun(){
+    var r=load('pomo-run',null);
+    if(!r||!MSG[r.mode]||!(r.total>0)||!(r.endAt>0||r.left>0))return;
+    mode=r.mode;total=r.total;
+    if(!r.endAt){left=Math.min(r.left,total);return}
+    endAt=r.endAt;
+    if(endAt<=Date.now()){finish();return}
+    running=true;tick=setInterval(loop,250);reqWake();
+    // el navegador exige un toque para poder sonar después de recargar
+    function touch(){
+      document.removeEventListener('click',touch);document.removeEventListener('touchend',touch);
+      if(running){audioUnlock();if(!wake)reqWake()}
+    }
+    document.addEventListener('click',touch);document.addEventListener('touchend',touch);
+  }
+
+  function setMode(m){stop();mode=m;total=cfg[m]*60;left=total;saveRun();draw()}
   function stop(){running=false;clearInterval(tick);tick=null;releaseWake();exitFull()}
   function start(){
     if(running)return;
     audioUnlock();
     running=true;endAt=Date.now()+left*1000;
     tick=setInterval(loop,250);
-    reqWake();reqFull();draw();
+    saveRun();reqWake();reqFull();draw();
   }
-  function pause(){if(!running)return;left=secs();stop();draw()}
+  function pause(){if(!running)return;left=secs();stop();saveRun();draw()}
   function loop(){if(secs()<=0){finish()}else{draw()}}
   function finish(){
     stop();left=0;draw();
     beep();
     try{if(navigator.vibrate)navigator.vibrate([300,150,300,150,300])}catch(e){}
     if(mode==='w'){
-      addBlock(total/60);
+      addBlock(total/60,endAt);
       holdUntil=Date.now()+6000;setTimeout(draw,6100);
       setMode('s');
     }else{setMode('w')}
@@ -389,7 +412,7 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
   }
 
   function reqWake(){
-    try{if(navigator.wakeLock){navigator.wakeLock.request('screen').then(function(l){wake=l}).catch(function(){})}}catch(e){}
+    try{if(navigator.wakeLock){navigator.wakeLock.request('screen').then(function(l){if(running){wake=l}else{l.release()}}).catch(function(){})}}catch(e){}
   }
   function releaseWake(){try{if(wake){wake.release();wake=null}}catch(e){}}
 
@@ -411,7 +434,7 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
   });
 
   $('go').onclick=function(){running?pause():start()};
-  $('reset').onclick=function(){stop();left=total;draw()};
+  $('reset').onclick=function(){stop();left=total;saveRun();draw()};
   $('skip').onclick=function(){stop();setMode(mode==='w'?'s':'w')};
   $('tab-work').onclick=function(){setMode('w')};
   $('tab-short').onclick=function(){setMode('s')};
@@ -424,7 +447,7 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
   }
   function applyCfg(){
     save('pomo-cfg',cfg);syncInputs();
-    if(!running){total=cfg[mode]*60;left=total;draw()}
+    if(!running){total=cfg[mode]*60;left=total;saveRun();draw()}
   }
   document.querySelectorAll('.pre button').forEach(function(b){
     b.onclick=function(){var p=b.getAttribute('data-p').split(',').map(Number);cfg={w:p[0],s:p[1]};applyCfg()};
@@ -479,6 +502,7 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
   })();
 
   total=cfg.w*60;left=total;
+  restoreRun();
   syncInputs();draw();
 })();
 </script>
