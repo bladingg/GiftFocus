@@ -76,7 +76,6 @@ button,input,summary{font-family:inherit}
   <nav class="tabs" aria-label="Modo">
     <button id="tab-work" class="on">estudio</button>
     <button id="tab-short">pausa</button>
-    <button id="tab-long">pausa larga</button>
   </nav>
 </header>
 
@@ -237,14 +236,13 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
 <details class="cfg">
   <summary>ajustar tiempos (minutos)</summary>
   <div class="pre">
-    <button data-p="50,10,20">50 / 10</button>
-    <button data-p="25,5,15">25 / 5</button>
-    <button data-p="90,15,30">90 / 15</button>
+    <button data-p="50,10">50 / 10</button>
+    <button data-p="25,5">25 / 5</button>
+    <button data-p="90,15">90 / 15</button>
   </div>
   <div class="row">
     <label>estudio<input id="iw" type="number" inputmode="numeric" min="1" max="180"></label>
     <label>pausa<input id="is" type="number" inputmode="numeric" min="1" max="60"></label>
-    <label>pausa larga<input id="il" type="number" inputmode="numeric" min="1" max="90"></label>
   </div>
   <p class="note">En iPhone, deja la página abierta con la pantalla encendida. Si bloqueas el celular, suena el temporizador del Reloj, no esta página.</p>
 </details>
@@ -269,9 +267,8 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
 (function(){
   var $=function(i){return document.getElementById(i)};
   var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var cfg={w:50,s:10,l:20};
+  var cfg={w:50,s:10};
   var mode='w', total=0, left=0, endAt=0, running=false, tick=null, wake=null;
-  var since4=0;
   var holdUntil=0;
 
   function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
@@ -289,9 +286,12 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
     save('pomo-hist',hist);
   }
   function dayOf(d){return hist[dayKey(d)]||{n:0,m:0}}
-  function addBlock(min){
+  function addBlock(min,end){
+    // "pomo-last" evita contar dos veces el mismo bloque si la app está abierta en dos pestañas
+    if(load('pomo-last',0)===end)return;
+    save('pomo-last',end);
     hist=load('pomo-hist',hist);
-    var d=new Date(),h=dayOf(d);
+    var d=new Date(end),h=dayOf(d);
     hist[dayKey(d)]={n:h.n+1,m:h.m+min};
     save('pomo-hist',hist);
   }
@@ -315,8 +315,7 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
 
   var MSG={
     w:{run:'tu regalo se va envolviendo.',idle:'empieza y envuelve tu regalo',paused:'regalo en pausa'},
-    s:{run:'descansa y toma algo calentito.',idle:'pausa corta, respira',paused:'pausa detenida'},
-    l:{run:'pausa larga. estírate y camina.',idle:'pausa larga, te la ganaste',paused:'pausa detenida'}
+    s:{run:'descansa y toma algo calentito.',idle:'pausa, respira',paused:'pausa detenida'}
   };
 
   function draw(){
@@ -338,7 +337,6 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
     document.body.classList.toggle('focus',running);
     $('tab-work').classList.toggle('on',mode==='w');
     $('tab-short').classList.toggle('on',mode==='s');
-    $('tab-long').classList.toggle('on',mode==='l');
     var done=dayOf(new Date()).n;
     $('n').textContent=done;
     drawHist();
@@ -347,25 +345,45 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
     document.title=(running?fmt(s)+' · ':'')+'Pomodoro';
   }
 
-  function setMode(m){stop();mode=m;total=cfg[m]*60;left=total;draw()}
+  // guarda el bloque empezado para retomarlo si la página se cierra o se recarga
+  function saveRun(){
+    save('pomo-run',running?{mode:mode,total:total,endAt:endAt}:(left>0&&left<total?{mode:mode,total:total,left:left}:null));
+  }
+  function restoreRun(){
+    var r=load('pomo-run',null);
+    if(!r||!MSG[r.mode]||!(r.total>0)||!(r.endAt>0||r.left>0))return;
+    mode=r.mode;total=r.total;
+    if(!r.endAt){left=Math.min(r.left,total);return}
+    endAt=r.endAt;
+    if(endAt<=Date.now()){finish();return}
+    running=true;tick=setInterval(loop,250);reqWake();
+    // el navegador exige un toque para poder sonar después de recargar
+    function touch(){
+      document.removeEventListener('click',touch);document.removeEventListener('touchend',touch);
+      if(running){audioUnlock();if(!wake)reqWake()}
+    }
+    document.addEventListener('click',touch);document.addEventListener('touchend',touch);
+  }
+
+  function setMode(m){stop();mode=m;total=cfg[m]*60;left=total;saveRun();draw()}
   function stop(){running=false;clearInterval(tick);tick=null;releaseWake();exitFull()}
   function start(){
     if(running)return;
     audioUnlock();
     running=true;endAt=Date.now()+left*1000;
     tick=setInterval(loop,250);
-    reqWake();reqFull();draw();
+    saveRun();reqWake();reqFull();draw();
   }
-  function pause(){if(!running)return;left=secs();stop();draw()}
+  function pause(){if(!running)return;left=secs();stop();saveRun();draw()}
   function loop(){if(secs()<=0){finish()}else{draw()}}
   function finish(){
     stop();left=0;draw();
     beep();
     try{if(navigator.vibrate)navigator.vibrate([300,150,300,150,300])}catch(e){}
     if(mode==='w'){
-      addBlock(total/60);since4++;
+      addBlock(total/60,endAt);
       holdUntil=Date.now()+6000;setTimeout(draw,6100);
-      if(since4>=4){since4=0;setMode('l')}else{setMode('s')}
+      setMode('s');
     }else{setMode('w')}
   }
 
@@ -394,7 +412,7 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
   }
 
   function reqWake(){
-    try{if(navigator.wakeLock){navigator.wakeLock.request('screen').then(function(l){wake=l}).catch(function(){})}}catch(e){}
+    try{if(navigator.wakeLock){navigator.wakeLock.request('screen').then(function(l){if(running){wake=l}else{l.release()}}).catch(function(){})}}catch(e){}
   }
   function releaseWake(){try{if(wake){wake.release();wake=null}}catch(e){}}
 
@@ -416,26 +434,25 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
   });
 
   $('go').onclick=function(){running?pause():start()};
-  $('reset').onclick=function(){stop();left=total;draw()};
+  $('reset').onclick=function(){stop();left=total;saveRun();draw()};
   $('skip').onclick=function(){stop();setMode(mode==='w'?'s':'w')};
   $('tab-work').onclick=function(){setMode('w')};
   $('tab-short').onclick=function(){setMode('s')};
-  $('tab-long').onclick=function(){setMode('l')};
-  $('clr').onclick=function(){since4=0;hist=load('pomo-hist',hist);delete hist[dayKey(new Date())];save('pomo-hist',hist);draw()};
+  $('clr').onclick=function(){hist=load('pomo-hist',hist);delete hist[dayKey(new Date())];save('pomo-hist',hist);draw()};
 
   function syncInputs(){
-    $('iw').value=cfg.w;$('is').value=cfg.s;$('il').value=cfg.l;
-    var key=cfg.w+','+cfg.s+','+cfg.l;
+    $('iw').value=cfg.w;$('is').value=cfg.s;
+    var key=cfg.w+','+cfg.s;
     document.querySelectorAll('.pre button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-p')===key)});
   }
   function applyCfg(){
     save('pomo-cfg',cfg);syncInputs();
-    if(!running){total=cfg[mode]*60;left=total;draw()}
+    if(!running){total=cfg[mode]*60;left=total;saveRun();draw()}
   }
   document.querySelectorAll('.pre button').forEach(function(b){
-    b.onclick=function(){var p=b.getAttribute('data-p').split(',').map(Number);cfg={w:p[0],s:p[1],l:p[2]};applyCfg()};
+    b.onclick=function(){var p=b.getAttribute('data-p').split(',').map(Number);cfg={w:p[0],s:p[1]};applyCfg()};
   });
-  [['iw','w'],['is','s'],['il','l']].forEach(function(x){
+  [['iw','w'],['is','s']].forEach(function(x){
     $(x[0]).onchange=function(){
       var v=parseInt($(x[0]).value,10);
       if(!(v>=1))v=cfg[x[1]];
@@ -485,6 +502,7 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
   })();
 
   total=cfg.w*60;left=total;
+  restoreRun();
   syncInputs();draw();
 })();
 </script>
