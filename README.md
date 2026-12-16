@@ -4,7 +4,6 @@ Temporizador Pomodoro navideño para estudiar. Mientras corre el tiempo, un rega
 
 ## Qué hace
 - Bloques de estudio y pausa (50/10, 25/5, 90/15 o tiempos propios).
-- Pausa larga después de 4 bloques.
 - Contador de bloques del día.
 - Campanitas al terminar.
 - Funciona sin internet una vez cargada, salvo las tipografías.

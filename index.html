@@ -76,7 +76,6 @@ button,input,summary{font-family:inherit}
   <nav class="tabs" aria-label="Modo">
     <button id="tab-work" class="on">estudio</button>
     <button id="tab-short">pausa</button>
-    <button id="tab-long">pausa larga</button>
   </nav>
 </header>
 
@@ -237,14 +236,13 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
 <details class="cfg">
   <summary>ajustar tiempos (minutos)</summary>
   <div class="pre">
-    <button data-p="50,10,20">50 / 10</button>
-    <button data-p="25,5,15">25 / 5</button>
-    <button data-p="90,15,30">90 / 15</button>
+    <button data-p="50,10">50 / 10</button>
+    <button data-p="25,5">25 / 5</button>
+    <button data-p="90,15">90 / 15</button>
   </div>
   <div class="row">
     <label>estudio<input id="iw" type="number" inputmode="numeric" min="1" max="180"></label>
     <label>pausa<input id="is" type="number" inputmode="numeric" min="1" max="60"></label>
-    <label>pausa larga<input id="il" type="number" inputmode="numeric" min="1" max="90"></label>
   </div>
   <p class="note">En iPhone, deja la página abierta con la pantalla encendida. Si bloqueas el celular, suena el temporizador del Reloj, no esta página.</p>
 </details>
@@ -269,9 +267,8 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
 (function(){
   var $=function(i){return document.getElementById(i)};
   var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var cfg={w:50,s:10,l:20};
+  var cfg={w:50,s:10};
   var mode='w', total=0, left=0, endAt=0, running=false, tick=null, wake=null;
-  var since4=0;
   var holdUntil=0;
 
   function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
@@ -315,8 +312,7 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
 
   var MSG={
     w:{run:'tu regalo se va envolviendo.',idle:'empieza y envuelve tu regalo',paused:'regalo en pausa'},
-    s:{run:'descansa y toma algo calentito.',idle:'pausa corta, respira',paused:'pausa detenida'},
-    l:{run:'pausa larga. estírate y camina.',idle:'pausa larga, te la ganaste',paused:'pausa detenida'}
+    s:{run:'descansa y toma algo calentito.',idle:'pausa, respira',paused:'pausa detenida'}
   };
 
   function draw(){
@@ -338,7 +334,6 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
     document.body.classList.toggle('focus',running);
     $('tab-work').classList.toggle('on',mode==='w');
     $('tab-short').classList.toggle('on',mode==='s');
-    $('tab-long').classList.toggle('on',mode==='l');
     var done=dayOf(new Date()).n;
     $('n').textContent=done;
     drawHist();
@@ -363,9 +358,9 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
     beep();
     try{if(navigator.vibrate)navigator.vibrate([300,150,300,150,300])}catch(e){}
     if(mode==='w'){
-      addBlock(total/60);since4++;
+      addBlock(total/60);
       holdUntil=Date.now()+6000;setTimeout(draw,6100);
-      if(since4>=4){since4=0;setMode('l')}else{setMode('s')}
+      setMode('s');
     }else{setMode('w')}
   }
 
@@ -420,12 +415,11 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
   $('skip').onclick=function(){stop();setMode(mode==='w'?'s':'w')};
   $('tab-work').onclick=function(){setMode('w')};
   $('tab-short').onclick=function(){setMode('s')};
-  $('tab-long').onclick=function(){setMode('l')};
-  $('clr').onclick=function(){since4=0;hist=load('pomo-hist',hist);delete hist[dayKey(new Date())];save('pomo-hist',hist);draw()};
+  $('clr').onclick=function(){hist=load('pomo-hist',hist);delete hist[dayKey(new Date())];save('pomo-hist',hist);draw()};
 
   function syncInputs(){
-    $('iw').value=cfg.w;$('is').value=cfg.s;$('il').value=cfg.l;
-    var key=cfg.w+','+cfg.s+','+cfg.l;
+    $('iw').value=cfg.w;$('is').value=cfg.s;
+    var key=cfg.w+','+cfg.s;
     document.querySelectorAll('.pre button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-p')===key)});
   }
   function applyCfg(){
@@ -433,9 +427,9 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
     if(!running){total=cfg[mode]*60;left=total;draw()}
   }
   document.querySelectorAll('.pre button').forEach(function(b){
-    b.onclick=function(){var p=b.getAttribute('data-p').split(',').map(Number);cfg={w:p[0],s:p[1],l:p[2]};applyCfg()};
+    b.onclick=function(){var p=b.getAttribute('data-p').split(',').map(Number);cfg={w:p[0],s:p[1]};applyCfg()};
   });
-  [['iw','w'],['is','s'],['il','l']].forEach(function(x){
+  [['iw','w'],['is','s']].forEach(function(x){
     $(x[0]).onchange=function(){
       var v=parseInt($(x[0]).value,10);
       if(!(v>=1))v=cfg[x[1]];
