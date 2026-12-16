@@ -348,13 +348,13 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
   }
 
   function setMode(m){stop();mode=m;total=cfg[m]*60;left=total;draw()}
-  function stop(){running=false;clearInterval(tick);tick=null;releaseWake()}
+  function stop(){running=false;clearInterval(tick);tick=null;releaseWake();exitFull()}
   function start(){
     if(running)return;
     audioUnlock();
     running=true;endAt=Date.now()+left*1000;
     tick=setInterval(loop,250);
-    reqWake();draw();
+    reqWake();reqFull();draw();
   }
   function pause(){if(!running)return;left=secs();stop();draw()}
   function loop(){if(secs()<=0){finish()}else{draw()}}
@@ -397,6 +397,19 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
     try{if(navigator.wakeLock){navigator.wakeLock.request('screen').then(function(l){wake=l}).catch(function(){})}}catch(e){}
   }
   function releaseWake(){try{if(wake){wake.release();wake=null}}catch(e){}}
+
+  // pantalla completa mientras corre el tiempo (el iPhone no lo permite en páginas: ahí no hace nada)
+  function reqFull(){
+    try{
+      var e=document.documentElement;
+      if(!e.requestFullscreen||document.fullscreenElement)return;
+      var q=e.requestFullscreen({navigationUI:'hide'});
+      if(q&&q.then)q.then(function(){if(!running)exitFull()}).catch(function(){});
+    }catch(x){}
+  }
+  function exitFull(){
+    try{if(document.fullscreenElement){var q=document.exitFullscreen();if(q&&q.catch)q.catch(function(){})}}catch(x){}
+  }
   document.addEventListener('visibilitychange',function(){
     if(document.visibilityState!=='visible')return;
     if(running){reqWake();loop()}else{draw()}
