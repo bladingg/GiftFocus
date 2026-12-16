@@ -261,6 +261,20 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
   .focus .time{font-size:min(17vw,120px);margin:0}
 }
 </style>
+<style>
+.ask{width:min(88vw,340px);padding:22px 20px 18px;border:1px solid rgba(251,240,217,.22);border-radius:26px;background:#1b4535;color:var(--cream);text-align:center;box-shadow:0 22px 60px rgba(0,0,0,.5)}
+.ask::backdrop{background:rgba(6,20,15,.7)}
+.ask h2{margin:0;font-family:var(--disp);font-weight:700;font-size:27px;line-height:1.15}
+.ask p{margin:12px 0 18px;color:#c9d8cb;font-size:16px}
+.ask div{display:flex;gap:10px}
+.ask button{flex:1;border:1px solid rgba(251,240,217,.22);background:rgba(255,255,255,.06);color:var(--cream);border-radius:999px;font-size:16px;font-weight:600;padding:13px 8px;cursor:pointer}
+.ask #ask-go{border:0;background:var(--btn);color:var(--btntx);font-weight:800}
+</style>
+<dialog id="ask" class="ask" aria-labelledby="ask-t" aria-describedby="ask-p">
+  <h2 id="ask-t">¿terminar tu sesión de concentración?</h2>
+  <p id="ask-p"></p>
+  <div><button id="ask-go" autofocus>seguir</button><button id="ask-end">terminar</button></div>
+</dialog>
 </main>
 
 <script>
@@ -269,7 +283,8 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
   var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var cfg={w:50,s:10};
   var mode='w', total=0, left=0, endAt=0, running=false, tick=null, wake=null;
-  var holdUntil=0;
+  var holdUntil=0, earlyUntil=0, pausedAt=0;
+  var MIN_EARLY=10; // minutos mínimos para guardar un bloque terminado antes
 
   function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
   function load(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
@@ -330,7 +345,8 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
     r=$('chr');r.setAttribute('width',c*72);
     $('bow').classList.toggle('on',p>=0.999);
     var started=s<total;
-    $('lbl').textContent=holding?'¡regalo listo! buen bloque.':(running?MSG[mode].run:(started?MSG[mode].paused:MSG[mode].idle));
+    $('lbl').textContent=holding?'¡regalo listo! buen bloque.':(earlyUntil>Date.now()&&!started)?'guardado. ahora a descansar.':(running?MSG[mode].run:(started?MSG[mode].paused:MSG[mode].idle));
+    $('skip').textContent=mode==='w'&&started&&!running?'terminar':'saltar';
     $('go').textContent=running?'pausar':(started?'seguir':'iniciar');
     document.body.classList.toggle('brk',mode!=='w');
     document.body.classList.toggle('lit',running);
@@ -347,13 +363,13 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
 
   // guarda el bloque empezado para retomarlo si la página se cierra o se recarga
   function saveRun(){
-    save('pomo-run',running?{mode:mode,total:total,endAt:endAt}:(left>0&&left<total?{mode:mode,total:total,left:left}:null));
+    save('pomo-run',running?{mode:mode,total:total,endAt:endAt}:(left>0&&left<total?{mode:mode,total:total,left:left,at:pausedAt}:null));
   }
   function restoreRun(){
     var r=load('pomo-run',null);
     if(!r||!MSG[r.mode]||!(r.total>0)||!(r.endAt>0||r.left>0))return;
     mode=r.mode;total=r.total;
-    if(!r.endAt){left=Math.min(r.left,total);return}
+    if(!r.endAt){left=Math.min(r.left,total);pausedAt=r.at||Date.now();return}
     endAt=r.endAt;
     if(endAt<=Date.now()){finish();return}
     running=true;tick=setInterval(loop,250);reqWake();
@@ -374,7 +390,7 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
     tick=setInterval(loop,250);
     saveRun();reqWake();reqFull();draw();
   }
-  function pause(){if(!running)return;left=secs();stop();saveRun();draw()}
+  function pause(){if(!running)return;left=secs();pausedAt=Date.now();stop();saveRun();draw()}
   function loop(){if(secs()<=0){finish()}else{draw()}}
   function finish(){
     stop();left=0;draw();
@@ -435,7 +451,23 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
 
   $('go').onclick=function(){running?pause():start()};
   $('reset').onclick=function(){stop();left=total;saveRun();draw()};
-  $('skip').onclick=function(){stop();setMode(mode==='w'?'s':'w')};
+  // terminar antes un bloque en pausa: guarda los minutos que sí se estudiaron
+  function studied(){return Math.floor((total-left)/60)}
+  $('skip').onclick=function(){
+    if(mode!=='w'||running||left>=total){setMode(mode==='w'?'s':'w');return}
+    var m=studied();
+    $('ask-p').textContent=m>=MIN_EARLY
+      ?'llevas '+dur(m)+' estudiando. se vale parar si ya llevas un buen rato y estás cansado.'
+      :'llevas '+(m<1?'menos de 1m':'solo '+dur(m))+'. con menos de '+MIN_EARLY+'m no se guarda en tu resumen.';
+    $('ask').showModal();
+  };
+  $('ask-go').onclick=function(){$('ask').close();start()};
+  $('ask-end').onclick=function(){
+    var m=studied();
+    $('ask').close();
+    if(m>=MIN_EARLY){addBlock(m,pausedAt);earlyUntil=Date.now()+6000;setTimeout(draw,6100)}
+    setMode('s');
+  };
   $('tab-work').onclick=function(){setMode('w')};
   $('tab-short').onclick=function(){setMode('s')};
   $('clr').onclick=function(){hist=load('pomo-hist',hist);delete hist[dayKey(new Date())];save('pomo-hist',hist);draw()};
