@@ -219,6 +219,23 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
 </section>
 
 <style>
+.all .sum{display:flex;gap:6px;margin:8px 0 0}
+.all .sum div{flex:1;text-align:center;padding:8px 2px;border-radius:12px;background:rgba(255,255,255,.06);font-size:12px}
+.all .sum b{display:block;font-size:18px;font-weight:800;color:var(--cream)}
+.all .mo{margin-top:14px}
+.all .mh{display:flex;justify-content:space-between;gap:12px;padding:0 4px 4px;border-bottom:1px solid rgba(251,240,217,.14)}
+.all .mh span{color:var(--accent);font-weight:700}
+.all .mh b{color:var(--cream);font-weight:800}
+.all ul{list-style:none;margin:4px 0 0;padding:0}
+.all li{display:flex;justify-content:space-between;gap:12px;padding:5px 4px;font-size:14px}
+.all li b{color:var(--cream);font-weight:700}
+</style>
+<details class="cfg all">
+  <summary>todo mi historial</summary>
+  <div id="all"></div>
+</details>
+
+<style>
 .cfg{color:var(--mut);font-size:15px}
 .cfg summary{cursor:pointer;padding:6px 0;list-style:none}
 .cfg summary::-webkit-details-marker{display:none}
@@ -378,6 +395,43 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
     $('htot').textContent=n+(n===1?' bloque':' bloques')+(n?' · '+dur(m):'');
   }
 
+  // historial completo: todos los días guardados, propios e importados, agrupados por mes
+  var MONTHS=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'],allHtml='';
+  function keyDate(k){return new Date(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8,10))}
+  function shortDay(k){var d=keyDate(k);return DAYS[d.getDay()]+' '+d.getDate()+' '+MONTHS[d.getMonth()].slice(0,3)}
+  function blocks(n){return n+(n===1?' bloque':' bloques')}
+  function drawAll(){
+    var days={};
+    [hist].concat(Object.keys(other).map(function(id){return other[id]})).forEach(function(h){
+      Object.keys(h).forEach(function(k){
+        var x=days[k]||(days[k]={n:0,m:0});x.n+=h[k].n;x.m+=h[k].m;
+      });
+    });
+    var keys=Object.keys(days).filter(function(k){return days[k].n>0}).sort().reverse(),html;
+    if(!keys.length)html='<p class="note">aún no hay bloques guardados. termina tu primer bloque y aparecerá aquí.</p>';
+    else{
+      var n=0,m=0,best=keys[0],mos=[],cur=null;
+      keys.forEach(function(k){
+        var x=days[k],b=days[best];
+        n+=x.n;m+=x.m;
+        if(x.n>b.n||(x.n===b.n&&x.m>b.m))best=k;
+        if(!cur||cur.k!==k.slice(0,7)){cur={k:k.slice(0,7),n:0,m:0,li:''};mos.push(cur)}
+        cur.n+=x.n;cur.m+=x.m;
+        cur.li+='<li><span>'+shortDay(k)+'</span><b>'+blocks(x.n)+' · '+dur(x.m)+'</b></li>';
+      });
+      var first=keyDate(keys[keys.length-1]);
+      html='<div class="sum"><div><b>'+n+'</b>'+(n===1?'bloque':'bloques')+'</div><div><b>'+dur(m)+'</b>estudiado</div><div><b>'+keys.length+'</b>'+(keys.length===1?'día':'días')+'</div></div>'
+        +'<p class="note">desde el '+first.getDate()+' '+MONTHS[first.getMonth()].slice(0,3)+' '+first.getFullYear()
+        +'<br>mejor día: '+shortDay(best)+' '+best.slice(0,4)+', '+blocks(days[best].n)+' · '+dur(days[best].m)+'</p>';
+      mos.forEach(function(o){
+        html+='<div class="mo"><div class="mh"><span>'+MONTHS[+o.k.slice(5,7)-1]+' '+o.k.slice(0,4)+'</span><b>'+blocks(o.n)+' · '+dur(o.m)+'</b></div><ul>'+o.li+'</ul></div>';
+      });
+    }
+    if(html===allHtml)return;
+    allHtml=html;
+    $('all').innerHTML=html;
+  }
+
   function fmt(s){s=Math.max(0,Math.ceil(s));var m=Math.floor(s/60),r=s%60;return (m<10?'0':'')+m+':'+(r<10?'0':'')+r}
   function secs(){return running?Math.max(0,(endAt-Date.now())/1000):left}
 
@@ -409,6 +463,7 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
     var done=dayOf(new Date()).n;
     $('n').textContent=done;
     drawHist();
+    if(!running)drawAll();
     var d='';for(var i=0;i<Math.min(done,12);i++)d+='<i class="d"></i>';
     $('dots').innerHTML=d||'<i></i>';
     document.title=(running?fmt(s)+' · ':'')+'Pomodoro';
