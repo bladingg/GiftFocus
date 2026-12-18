@@ -37,6 +37,7 @@ Ahora es tiempo de **Navidad** 🎄, con nieve, luces y regalos por envolver. Lo
 - **Modo concentración:** al iniciar, solo quedan el regalo, el contador y el botón de pausar.
 - **Tiempos a tu ritmo:** 25/5, 50/10, 60/15, 90/15 o los que tú elijas.
 - **Resumen de 7 días** con tus bloques y el tiempo estudiado.
+- **Todo tu historial:** el total desde que usas la app, tu mejor día y cada día agrupado por mes.
 - **Retoma donde quedaste** si cierras la app a mitad de un bloque.
 - **Campanitas** al terminar.
 - **Funciona sin internet** después de abrirla una vez con conexión.
