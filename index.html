@@ -230,6 +230,8 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
 .row label{flex:1;font-size:13px}
 .row input{width:100%;margin-top:4px;background:rgba(0,0,0,.25);border:1px solid rgba(251,240,217,.22);color:var(--cream);border-radius:12px;padding:10px;font-size:17px}
 .note{margin:12px 0 0;font-size:14px;line-height:1.4}
+#dmsg{color:var(--cream)}
+#dmsg:empty{display:none}
 </style>
 <details class="cfg">
   <summary>ajustar tiempos (minutos)</summary>
@@ -244,6 +246,16 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
     <label>pausa<input id="is" type="number" inputmode="numeric" min="1" max="60"></label>
   </div>
   <p class="note">En iPhone, deja la página abierta con la pantalla encendida. Si bloqueas el celular, suena el temporizador del Reloj, no esta página.</p>
+</details>
+<details class="cfg">
+  <summary>pasar mis bloques a otro dispositivo</summary>
+  <p class="note">tus bloques se guardan solo en este dispositivo. para verlos en otro, exporta aquí y abre el archivo allá con "importar". se suman sin repetirse, y te sirve también de respaldo.</p>
+  <div class="pre">
+    <button id="exp">exportar</button>
+    <button id="imp">importar</button>
+  </div>
+  <input id="impf" type="file" accept=".json,application/json" hidden>
+  <p class="note" id="dmsg" aria-live="polite"></p>
 </details>
 
 <style>
@@ -300,13 +312,54 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
     if(old&&old.n>0&&old.day===new Date().toDateString())hist[dayKey(new Date())]={n:old.n,m:old.n*cfg.w};
     save('pomo-hist',hist);
   }
-  function dayOf(d){return hist[dayKey(d)]||{n:0,m:0}}
+  // bloques traídos de otros dispositivos al importar: {"id":{"2026-12-16":{n,m}}}
+  // cada dispositivo tiene su parte, así importar dos veces el mismo archivo no duplica nada
+  var DAY_RE=/^\d{4}-\d{2}-\d{2}$/, DEV_RE=/^[a-z0-9]{8,40}$/, MAX_DEVS=50;
+  function has(o,k){return Object.prototype.hasOwnProperty.call(o,k)}
+  function newId(){
+    var s='';
+    try{crypto.getRandomValues(new Uint32Array(4)).forEach(function(x){s+=x.toString(36)})}catch(e){}
+    return (s+Date.now().toString(36)+Math.random().toString(36).slice(2)).slice(0,24);
+  }
+  var DEV=load('pomo-dev','');
+  if(typeof DEV!=='string'||!DEV_RE.test(DEV)){DEV=newId();save('pomo-dev',DEV)}
+  // revisa lo que viene de un archivo: solo fechas válidas y números razonables
+  function cleanHist(h){
+    var out={};
+    if(!h||typeof h!=='object'||Array.isArray(h))return out;
+    Object.keys(h).forEach(function(k){
+      var v=h[k];
+      if(!DAY_RE.test(k)||!v||typeof v!=='object')return;
+      var n=v.n,m=v.m;
+      if(typeof n!=='number'||typeof m!=='number'||!isFinite(n)||!isFinite(m))return;
+      n=Math.floor(n);m=Math.round(m);
+      if(n<1||n>200||m<0||m>1440)return;
+      out[k]={n:n,m:m};
+    });
+    return out;
+  }
+  function cleanDevs(o){
+    var out={},c=0;
+    if(!o||typeof o!=='object'||Array.isArray(o))return out;
+    Object.keys(o).forEach(function(id){
+      if(id===DEV||!DEV_RE.test(id)||c>=MAX_DEVS)return;
+      out[id]=cleanHist(o[id]);c++;
+    });
+    return out;
+  }
+  var other=cleanDevs(load('pomo-other',{}));
+  function ownDay(d){return hist[dayKey(d)]||{n:0,m:0}}
+  function dayOf(d){
+    var k=dayKey(d),h=ownDay(d),n=h.n,m=h.m;
+    Object.keys(other).forEach(function(id){var x=other[id][k];if(x){n+=x.n;m+=x.m}});
+    return {n:n,m:m};
+  }
   function addBlock(min,end){
     // "pomo-last" evita contar dos veces el mismo bloque si la app está abierta en dos pestañas
     if(load('pomo-last',0)===end)return;
     save('pomo-last',end);
     hist=load('pomo-hist',hist);
-    var d=new Date(end),h=dayOf(d);
+    var d=new Date(end),h=ownDay(d);
     hist[dayKey(d)]={n:h.n+1,m:h.m+min};
     save('pomo-hist',hist);
   }
@@ -490,6 +543,73 @@ body.brk .glow{background:radial-gradient(62% 55% at 50% 84%,rgba(79,207,152,.4)
       cfg[x[1]]=Math.min(v,180);applyCfg();
     };
   });
+
+  // exportar e importar: pasar los bloques a otro dispositivo o guardar un respaldo
+  function dmsg(t){$('dmsg').textContent=t}
+  function allBlocks(){
+    var n=0;
+    [hist].concat(Object.keys(other).map(function(id){return other[id]})).forEach(function(h){
+      Object.keys(h).forEach(function(k){n+=h[k].n});
+    });
+    return n;
+  }
+  $('exp').onclick=function(){
+    hist=load('pomo-hist',hist);
+    var devs={};
+    Object.keys(other).forEach(function(id){devs[id]=other[id]});
+    devs[DEV]=hist;
+    var json=JSON.stringify({app:'giftfocus',version:1,fecha:dayKey(new Date()),dispositivos:devs});
+    var name='giftfocus-'+dayKey(new Date())+'.json';
+    function download(){
+      var url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+      var a=document.createElement('a');a.href=url;a.download=name;
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(function(){URL.revokeObjectURL(url)},10000);
+      dmsg('listo: se descargó '+name+'.');
+    }
+    // en el celular se abre "compartir" para guardarlo en archivos o enviarlo por airdrop
+    var file=null;
+    try{file=new File([json],name,{type:'application/json'})}catch(e){}
+    var touch=window.matchMedia&&window.matchMedia('(pointer: coarse)').matches;
+    if(file&&touch&&navigator.canShare&&navigator.canShare({files:[file]})){
+      navigator.share({files:[file]}).then(function(){dmsg('listo: archivo compartido.')})
+        .catch(function(e){if(e&&e.name!=='AbortError')download()});
+    }else download();
+  };
+  $('imp').onclick=function(){$('impf').value='';$('impf').click()};
+  $('impf').onchange=function(){
+    var f=this.files&&this.files[0];
+    if(!f)return;
+    if(f.size>1048576){dmsg('ese archivo es muy grande. elige uno exportado desde esta app.');return}
+    var rd=new FileReader();
+    rd.onerror=function(){dmsg('no se pudo leer el archivo.')};
+    rd.onload=function(){
+      var data;
+      try{data=JSON.parse(rd.result)}catch(e){data=null}
+      if(!data||data.app!=='giftfocus'||!data.dispositivos||typeof data.dispositivos!=='object'){
+        dmsg('ese archivo no es un respaldo de esta app.');return;
+      }
+      var inc=cleanDevs(data.dispositivos),ids=Object.keys(inc);
+      if(!ids.length){dmsg('ese archivo solo tiene bloques de este dispositivo: no hay nada nuevo.');return}
+      other=cleanDevs(load('pomo-other',other));
+      var before=allBlocks();
+      ids.forEach(function(id){
+        if(!has(other,id)&&Object.keys(other).length>=MAX_DEVS)return;
+        var cur=has(other,id)?other[id]:{},h=inc[id];
+        // de cada día se queda el dato más completo, así no se cuenta nada dos veces
+        Object.keys(h).forEach(function(k){
+          var a=has(cur,k)?cur[k]:null,b=h[k];
+          if(!a||b.n>a.n||(b.n===a.n&&b.m>a.m))cur[k]=b;
+        });
+        other[id]=cur;
+      });
+      save('pomo-other',other);
+      var added=allBlocks()-before;
+      dmsg(added>0?'listo: se sumaron '+added+(added===1?' bloque':' bloques')+' de otro dispositivo.':'ya tenías todo: no hay bloques nuevos.');
+      draw();
+    };
+    rd.readAsText(f);
+  };
 
   // guirnalda de luces en el borde superior
   function garland(){

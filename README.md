@@ -41,6 +41,7 @@ Ahora es tiempo de **Navidad** 🎄, con nieve, luces y regalos por envolver. Lo
 - **Campanitas** al terminar.
 - **Funciona sin internet** después de abrirla una vez con conexión.
 - **Sin cuentas ni anuncios:** tus datos se quedan en tu dispositivo.
+- **Pasa tus bloques a otro dispositivo** exportando e importando un archivo, que también sirve de respaldo.
 
 ## 📲 Cómo usarla
 
@@ -67,6 +68,15 @@ Puedes usarla directamente desde el [navegador](https://bladingg.github.io/GiftF
 En Android y PC, al iniciar un bloque pasa a pantalla completa. En iPhone, la hora sigue visible arriba.
 
 > **Sobre el sonido:** en el celular, deja la app abierta y la pantalla encendida para oír las campanitas. No puede sonar con el celular bloqueado.
+
+## 🔄 Tus bloques en varios dispositivos
+
+Cada navegador guarda sus bloques por separado (en iPhone, Safari y la app instalada también cuentan como distintos). Para verlos juntos:
+
+1. En el dispositivo de origen, abre **pasar mis bloques a otro dispositivo** y toca **exportar**. En el celular se abre compartir: guárdalo en Archivos o envíalo por AirDrop.
+2. En el otro dispositivo, en la misma sección, toca **importar** y elige ese archivo.
+
+Los bloques se suman sin repetirse, aunque importes el mismo archivo más de una vez. Lo que estudies después en cada dispositivo hay que volver a pasarlo.
 
 ## 🛠️ Tecnologías
 
